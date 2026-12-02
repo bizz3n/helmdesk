@@ -14,7 +14,7 @@ const PUBLIC_DIR = path.resolve(import.meta.dirname, '../public');
 const AGENT_DIR = path.resolve(process.env.AGENT_DIR || path.resolve(import.meta.dirname, '../../agent/dist'));
 const TLS = process.env.TLS_CERT && process.env.TLS_KEY;
 const TRUST_PROXY = process.env.TRUST_PROXY === '1';
-const BRAND = process.env.BRAND_NAME || 'HelmDesk';
+const BRAND = process.env.BRAND_NAME || 'Remora';
 
 // ---------- bootstrap first admin ----------
 if (!db.prepare('SELECT 1 FROM users LIMIT 1').get()) {
@@ -43,7 +43,7 @@ async function readJson(req) {
   try { return JSON.parse(Buffer.concat(chunks).toString() || '{}'); } catch { bad('Invalid JSON'); }
 }
 function sessionFrom(req) {
-  return A.getSession(A.parseCookies(req.headers.cookie).hd_session);
+  return A.getSession(A.parseCookies(req.headers.cookie).rm_session);
 }
 function originOk(req) {
   const o = req.headers.origin;
@@ -60,14 +60,14 @@ const userOut = (u) => ({ id: u.id, username: u.username, role: u.role, totpEnab
 
 // ---------- agent binaries ----------
 const TARGETS = {
-  'windows-amd64': { file: 'helmdesk-agent-windows-amd64.exe', ext: '.exe' },
-  'windows-arm64': { file: 'helmdesk-agent-windows-arm64.exe', ext: '.exe' },
-  'linux-amd64': { file: 'helmdesk-agent-linux-amd64', ext: '' },
-  'linux-arm64': { file: 'helmdesk-agent-linux-arm64', ext: '' },
-  'darwin-arm64': { file: 'helmdesk-agent-darwin-arm64', ext: '' },
-  'darwin-amd64': { file: 'helmdesk-agent-darwin-amd64', ext: '' },
+  'windows-amd64': { file: 'remora-agent-windows-amd64.exe', ext: '.exe' },
+  'windows-arm64': { file: 'remora-agent-windows-arm64.exe', ext: '.exe' },
+  'linux-amd64': { file: 'remora-agent-linux-amd64', ext: '' },
+  'linux-arm64': { file: 'remora-agent-linux-arm64', ext: '' },
+  'darwin-arm64': { file: 'remora-agent-darwin-arm64', ext: '' },
+  'darwin-amd64': { file: 'remora-agent-darwin-amd64', ext: '' },
 };
-const MAGIC = Buffer.from('HDCFG001');
+const MAGIC = Buffer.from('RMCFG001');
 /** Stream the agent binary with an appended config trailer: [json][u32 len][magic]. */
 function sendAgent(res, target, config, downloadName) {
   const t = TARGETS[target];
@@ -123,15 +123,15 @@ route('POST', '/api/login', async (req, res) => {
   const token = A.createSession(u.id, ip);
   audit(u, 'login.password_ok', { ip });
   json(res, 200, { next: u.totp_enabled ? 'mfa-verify' : 'mfa-setup' },
-    { 'Set-Cookie': `hd_session=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200${secureCookie()}` });
+    { 'Set-Cookie': `rm_session=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200${secureCookie()}` });
 });
 
 route('POST', '/api/logout', async (req, res) => {
-  const t = A.parseCookies(req.headers.cookie).hd_session;
+  const t = A.parseCookies(req.headers.cookie).rm_session;
   const s = sessionFrom(req);
   if (t) A.destroySession(t);
   if (s) audit(s, 'logout', { ip: clientIp(req) });
-  json(res, 200, { ok: true }, { 'Set-Cookie': `hd_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${secureCookie()}` });
+  json(res, 200, { ok: true }, { 'Set-Cookie': `rm_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${secureCookie()}` });
 });
 
 route('GET', '/api/me', async (req, res) => {
@@ -417,4 +417,5 @@ const handleUpgrade = createRelay({
 server.on('upgrade', handleUpgrade);
 setInterval(A.pruneSessions, 3600 * 1000).unref();
 
-server.listen(PORT, () => console.log(`${BRAND} server listening on ${TLS ? 'https' : 'http'}://0.0.0.0:${PORT}  (agents from ${AGENT_DIR})`));
+const HOST = process.env.HOST || '0.0.0.0';
+server.listen(PORT, HOST, () => console.log(`${BRAND} server listening on ${TLS ? 'https' : 'http'}://${HOST}:${PORT}  (agents from ${AGENT_DIR})`));

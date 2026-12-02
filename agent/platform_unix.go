@@ -13,7 +13,7 @@ import (
 
 func setupLogFile(name string) {
 	home, _ := os.UserHomeDir()
-	dir := filepath.Join(home, ".cache", "helmdesk")
+	dir := filepath.Join(home, ".cache", "remora")
 	if os.MkdirAll(dir, 0o700) == nil {
 		if f, err := os.OpenFile(filepath.Join(dir, name), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600); err == nil {
 			log.SetOutput(f)
@@ -21,7 +21,7 @@ func setupLogFile(name string) {
 	}
 	// One agent per machine: the machine has a single identity, so the first signed-in
 	// user's session wins (same behavior as Windows).
-	f, err := os.OpenFile(filepath.Join(os.TempDir(), "helmdesk-agent.lock"), os.O_CREATE|os.O_RDONLY, 0o644)
+	f, err := os.OpenFile(filepath.Join(os.TempDir(), "remora-agent.lock"), os.O_CREATE|os.O_RDONLY, 0o644)
 	if err != nil || syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) != nil {
 		log.Println("another agent is already running on this machine")
 		os.Exit(0)
@@ -32,12 +32,12 @@ func setupLogFile(name string) {
 var lockFile *os.File
 
 func showError(msg string) {
-	fmt.Fprintln(os.Stderr, "HelmDesk:", msg)
+	fmt.Fprintln(os.Stderr, "Remora:", msg)
 	guiMessage(msg)
 }
 
 func attendedStart(code string) {
-	fmt.Printf("HelmDesk remote support\n=======================\nSupport code: %s\nConnecting...\n", code)
+	fmt.Printf("Remora remote support\n=======================\nSupport code: %s\nConnecting...\n", code)
 }
 func attendedConnected() {
 	fmt.Println("Connected. Your technician will ask for permission before seeing your screen.")

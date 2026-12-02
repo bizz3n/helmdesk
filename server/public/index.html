@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>HelmDesk</title>
+  <title>Remora</title>
   <link rel="stylesheet" href="/style.css">
   <link rel="icon" href="/logo.svg">
 </head>
@@ -11,7 +11,7 @@
   <!-- Sign in -->
   <section id="v-login" class="auth hidden">
     <form class="card" id="f-login">
-      <div class="brand"><img src="/logo.svg" alt=""><span class="brand-name">HelmDesk</span></div>
+      <div class="brand"><img src="/logo.svg" alt=""><span class="brand-name">Remora</span></div>
       <h1>Technician sign in</h1>
       <label>Username<input name="username" autocomplete="username" required></label>
       <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
@@ -49,7 +49,7 @@
   <!-- Main app -->
   <section id="v-app" class="hidden">
     <header class="topbar">
-      <div class="brand"><img src="/logo.svg" alt=""><span class="brand-name">HelmDesk</span></div>
+      <div class="brand"><img src="/logo.svg" alt=""><span class="brand-name">Remora</span></div>
       <nav id="tabs">
         <button data-tab="machines" class="active">Computers</button>
         <button data-tab="support">Support sessions</button>
@@ -126,7 +126,7 @@
       <span id="vw-status" class="pill"></span>
       <span class="spacer"></span>
       <label class="chk"><input type="checkbox" id="vw-control"> Control mouse and keyboard</label>
-      <select id="vw-combo"><option value="">Send keys…</option><option value="win">Windows / Start key</option><option value="alttab">Alt+Tab</option><option value="taskmgr">Ctrl+Shift+Esc</option></select>
+      <select id="vw-combo"><option value="">Send keys…</option><option value="cad">Ctrl+Alt+Del (Windows service agent)</option><option value="win">Windows / Start key</option><option value="alttab">Alt+Tab</option><option value="taskmgr">Ctrl+Shift+Esc</option></select>
       <button class="ghost" id="vw-paste" title="Type the text from your clipboard on the remote computer">Type clipboard</button>
       <button class="ghost" id="vw-fit">Fit</button>
       <button class="ghost" id="vw-full">Full screen</button>

@@ -71,9 +71,9 @@ import (
 )
 
 const (
-	macDir        = "/Library/Application Support/HelmDesk"
-	launchAgent   = "/Library/LaunchAgents/com.helmdesk.agent.plist"
-	launchAgentID = "com.helmdesk.agent"
+	macDir        = "/Library/Application Support/Remora"
+	launchAgent   = "/Library/LaunchAgents/com.remora.agent.plist"
+	launchAgentID = "com.remora.agent"
 )
 
 func configPath() string { return macDir + "/agent.json" }
@@ -94,11 +94,11 @@ func asQuote(s string) string {
 }
 
 func guiMessage(msg string) {
-	osascript(fmt.Sprintf(`display dialog %s with title "HelmDesk" buttons {"OK"} default button "OK"`, asQuote(msg)))
+	osascript(fmt.Sprintf(`display dialog %s with title "Remora" buttons {"OK"} default button "OK"`, asQuote(msg)))
 }
 
 func askConsent(tech string) bool {
-	err := osascript(fmt.Sprintf(`display dialog %s with title "HelmDesk remote support" buttons {"Deny", "Allow"} default button "Allow" cancel button "Deny" with icon caution`,
+	err := osascript(fmt.Sprintf(`display dialog %s with title "Remora remote support" buttons {"Deny", "Allow"} default button "Allow" cancel button "Deny" with icon caution`,
 		asQuote(consentPrompt(tech))))
 	if err == nil {
 		return true
@@ -118,7 +118,7 @@ type macBackend struct {
 
 func newBackend() (backend, error) {
 	if C.hdCheckPermissions() == 0 {
-		log.Println("macOS permissions missing: allow HelmDesk under System Settings > Privacy & Security > Screen Recording and Accessibility")
+		log.Println("macOS permissions missing: allow Remora under System Settings > Privacy & Security > Screen Recording and Accessibility")
 	}
 	return &macBackend{held: -1}, nil
 }
@@ -203,7 +203,7 @@ func install(server, token string) error {
 	if err := os.MkdirAll(macDir, 0o755); err != nil {
 		return err
 	}
-	target := macDir + "/helmdesk-agent"
+	target := macDir + "/remora-agent"
 	if err := copySelf(target); err != nil {
 		return err
 	}
@@ -224,13 +224,13 @@ func install(server, token string) error {
 	if err := os.WriteFile(launchAgent, []byte(plist), 0o644); err != nil {
 		return err
 	}
-	fmt.Println("HelmDesk is installed. This computer is now available to your support team.")
+	fmt.Println("Remora is installed. This computer is now available to your support team.")
 	if uid != "" {
 		if _, err := strconv.Atoi(uid); err == nil && uid != "0" {
 			exec.Command("launchctl", "bootstrap", "gui/"+uid, launchAgent).Run()
 		}
 	}
-	fmt.Println("macOS will ask to allow HelmDesk under Privacy & Security > Screen Recording and Accessibility. Both are required.")
+	fmt.Println("macOS will ask to allow Remora under Privacy & Security > Screen Recording and Accessibility. Both are required.")
 	return nil
 }
 
@@ -243,6 +243,6 @@ func uninstall() error {
 	}
 	os.Remove(launchAgent)
 	os.RemoveAll(macDir)
-	fmt.Println("HelmDesk has been removed.")
+	fmt.Println("Remora has been removed.")
 	return nil
 }

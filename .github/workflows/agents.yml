@@ -1,0 +1,40 @@
+name: Build agents
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['agent/**', '.github/workflows/agents.yml']
+  pull_request:
+    paths: ['agent/**', '.github/workflows/agents.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  windows-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: agent/go.mod, cache-dependency-path: agent/go.sum }
+      - run: cd agent && go vet ./... && GOOS=windows go vet ./...
+      - run: ./scripts/build-agents.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: agents-windows-linux, path: agent/dist/ }
+
+  macos:
+    # macOS agents need cgo against Apple's frameworks, so they build on a Mac runner.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: agent/go.mod, cache-dependency-path: agent/go.sum }
+      - name: Build
+        run: |
+          cd agent && mkdir -p dist
+          CGO_ENABLED=1 GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o dist/remora-agent-darwin-arm64 .
+          CGO_ENABLED=1 GOARCH=amd64 CC="clang -arch x86_64" go build -trimpath -ldflags "-s -w" -o dist/remora-agent-darwin-amd64 .
+          file dist/*
+      - uses: actions/upload-artifact@v4
+        with: { name: agents-macos, path: agent/dist/ }

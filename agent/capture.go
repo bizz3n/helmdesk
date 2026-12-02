@@ -35,11 +35,19 @@ func (t *sizeTracker) SizeChanged(w, h int) bool {
 
 type realScreen struct{ sizeTracker }
 
-func (r *realScreen) Bounds() image.Rectangle { return screenshot.GetDisplayBounds(0) }
-func (r *realScreen) Close()                  {}
+func (r *realScreen) Bounds() (b image.Rectangle) {
+	onDesktop(func() { b = screenshot.GetDisplayBounds(0) })
+	return b
+}
+func (r *realScreen) Close() {}
 func (r *realScreen) Capture() (*image.RGBA, int, int, uint32, error) {
-	b := screenshot.GetDisplayBounds(0)
-	img, err := screenshot.CaptureRect(b)
+	var b image.Rectangle
+	var img *image.RGBA
+	var err error
+	onDesktop(func() {
+		b = screenshot.GetDisplayBounds(0)
+		img, err = screenshot.CaptureRect(b)
+	})
 	if err != nil {
 		return nil, 0, 0, 0, err
 	}

@@ -1,4 +1,4 @@
-// HelmDesk technician dashboard
+// Remora technician dashboard
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -190,7 +190,7 @@ formHandler($('#f-installer'), async (d) => {
   box.classList.remove('hidden');
   const items = Object.entries(r.links).map(([t, url]) => {
     const win = t.startsWith('windows');
-    const cmd = `curl -fsSLo helmdesk-agent "${url}" && chmod +x helmdesk-agent && sudo ./helmdesk-agent install --server "${r.server}" --token "${r.token}" && rm helmdesk-agent`;
+    const cmd = `curl -fsSLo remora-agent "${url}" && chmod +x remora-agent && sudo ./remora-agent install --server "${r.server}" --token "${r.token}" && rm remora-agent`;
     return `<div class="dl"><b>${esc(TARGET_NAMES[t] || t)}</b>
       ${win ? `<p class="small">Download and run on the computer (it asks for admin rights once):</p><a class="button primary" href="${esc(url)}">Download installer</a>`
             : `<p class="small">Run in a terminal on the computer:</p><div class="row"><input readonly value="${esc(cmd)}"><button class="ghost" data-copy="${esc(cmd)}">Copy</button></div>`}</div>`;

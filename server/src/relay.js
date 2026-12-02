@@ -168,7 +168,7 @@ export function createRelay({ authenticateUpgrade, clientIp }) {
         if (input) send(agent.ws, input);
       } else if (msg.type === 'refresh') {
         send(agent.ws, { type: 'keyframe' });
-      } else if (msg.type === 'key-combo' && v.control && ['win', 'alttab', 'taskmgr'].includes(msg.combo)) {
+      } else if (msg.type === 'key-combo' && v.control && ['win', 'alttab', 'taskmgr', 'cad'].includes(msg.combo)) {
         send(agent.ws, { type: 'combo', combo: msg.combo });
         audit(user, 'session.key_combo', { target: machineId, detail: msg.combo });
       }

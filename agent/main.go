@@ -1,12 +1,12 @@
-// HelmDesk agent: connects a computer to a HelmDesk server so technicians can view and
+// Remora agent: connects a computer to a Remora server so technicians can view and
 // control it from the browser.
 //
 // Usage:
 //
-//	helmdesk-agent install --server https://support.example.com --token <install token>
-//	helmdesk-agent run                  (used by the autostart entry after install)
-//	helmdesk-agent uninstall
-//	helmdesk-agent --server URL --code 123456   (one-time attended support session)
+//	remora-agent install --server https://support.example.com --token <install token>
+//	remora-agent run                  (used by the autostart entry after install)
+//	remora-agent uninstall
+//	remora-agent --server URL --code 123456   (one-time attended support session)
 //
 // On Windows the server appends {server, code | installToken} to the .exe, so a
 // double-click is enough.
@@ -23,7 +23,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/user"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -83,8 +82,12 @@ func main() {
 		fatalIf(uninstall())
 	case cmd == "run":
 		runUnattended()
+	case cmd == "service": // Windows: started by the service manager
+		runService()
+	case cmd == "session": // Windows: helper launched by the service into the console session
+		runSessionHelper()
 	case cmd == "version":
-		fmt.Println("helmdesk-agent", version, runtime.GOOS, runtime.GOARCH)
+		fmt.Println("remora-agent", version, runtime.GOOS, runtime.GOARCH)
 	case cmd == "" && (*flagCode != "" || (emb != nil && emb.Code != "")):
 		code := *flagCode
 		if code == "" {
@@ -93,6 +96,10 @@ func main() {
 		runAttended(*flagServer, code)
 	case cmd == "":
 		if cfg, err := loadConfig(); err == nil && cfg.ID != "" {
+			if runtime.GOOS == "windows" { // the service runs the agent; don't start a second copy
+				showError("Remora is installed and running as a Windows service. Nothing else to do.")
+				return
+			}
 			runUnattended()
 			return
 		}
@@ -129,7 +136,7 @@ func readEmbedded() *Embedded {
 		return nil
 	}
 	tail := make([]byte, 12)
-	if _, err := f.ReadAt(tail, st.Size()-12); err != nil || string(tail[4:]) != "HDCFG001" {
+	if _, err := f.ReadAt(tail, st.Size()-12); err != nil || string(tail[4:]) != "RMCFG001" {
 		return nil
 	}
 	n := int64(tail[0]) | int64(tail[1])<<8 | int64(tail[2])<<16 | int64(tail[3])<<24
@@ -179,10 +186,7 @@ func checkServer(server string) (*url.URL, error) {
 
 func hostInfo() (hostname, osName, username string) {
 	hostname, _ = os.Hostname()
-	if u, err := user.Current(); err == nil {
-		username = u.Username
-	}
-	return hostname, osDescription(), username
+	return hostname, osDescription(), consoleUserName()
 }
 
 // enroll exchanges an install token for a machine id and key.
@@ -349,11 +353,19 @@ func serve(ws *websocket.Conn, hello map[string]any, attended bool) (fatal bool,
 			s.in.Handle(m)
 		case "combo":
 			c, _ := m["combo"].(string)
-			s.in.Combo(c)
+			if c == "cad" {
+				requestFromService("SAS") // only a service may send Ctrl+Alt+Del
+			} else {
+				s.in.Combo(c)
+			}
 		case "uninstall":
 			log.Println("server asked to uninstall")
 			if !attended {
-				uninstall()
+				if inServiceHelper {
+					requestFromService("UNINSTALL")
+				} else {
+					uninstall()
+				}
 			}
 			return true, errors.New("removed by server")
 		}
@@ -421,6 +433,10 @@ func (s *session) streamLoop() {
 
 func runUnattended() {
 	setupLogFile("agent.log")
+	unattendedLoop()
+}
+
+func unattendedLoop() {
 	backoff := time.Second
 	for {
 		cfg, err := loadConfig()

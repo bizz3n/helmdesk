@@ -1,0 +1,33 @@
+[Unit]
+Description=Remora remote support server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=remora
+Group=remora
+EnvironmentFile=/etc/remora/server.env
+WorkingDirectory=/opt/remora/server
+ExecStart=/usr/bin/node --no-warnings src/index.js
+Restart=always
+RestartSec=3
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ReadWritePaths=/var/lib/remora
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

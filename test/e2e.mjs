@@ -2,7 +2,7 @@
 // Proves login + 2FA, installer download + enrollment, live screen view, real mouse and
 // keyboard injection, attended consent (deny and allow), and the audit log.
 //
-// Run as root (the installer writes /opt/helmdesk and /etc/helmdesk):
+// Run as root (the installer writes /opt/remora and /etc/remora):
 //   node test/e2e.mjs [screenshot-dir]
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -13,7 +13,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 import { totpAt } from '../server/src/auth.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const SHOTS = process.argv[2] || path.join(os.tmpdir(), 'helmdesk-shots');
+const SHOTS = process.argv[2] || path.join(os.tmpdir(), 'remora-shots');
 const PORT = 18080, BASE = `http://localhost:${PORT}`, DISPLAY = ':99';
 const ADMIN_PW = 'correct-horse-battery';
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -77,15 +77,15 @@ try {
   await page.waitForSelector('#new-installer:not(.hidden) .dl');
   await page.screenshot({ path: `${SHOTS}/03-installer.png`, fullPage: true });
   const cmd = await page.locator('#new-installer input[readonly]').first().inputValue();
-  const url = cmd.match(/curl -fsSLo helmdesk-agent "([^"]+)"/)[1];
+  const url = cmd.match(/curl -fsSLo remora-agent "([^"]+)"/)[1];
   const token = cmd.match(/--token "([^"]+)"/)[1];
-  const bin = path.join(os.tmpdir(), 'helmdesk-agent-dl');
+  const bin = path.join(os.tmpdir(), 'remora-agent-dl');
   fs.writeFileSync(bin, Buffer.from(await (await fetch(url)).arrayBuffer()), { mode: 0o755 });
   console.log(execFileSync(bin, ['install', '--server', BASE, '--token', token, '--insecure']).toString().trim());
-  ok(fs.existsSync('/etc/helmdesk/agent.json') && fs.existsSync('/etc/xdg/autostart/helmdesk-agent.desktop'), 'installed config + autostart entry');
+  ok(fs.existsSync('/etc/remora/agent.json') && fs.existsSync('/etc/xdg/autostart/remora-agent.desktop'), 'installed config + autostart entry');
   const reuse = await fetch(BASE + '/api/agent/enroll', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, hostname: 'x' }) });
   ok(reuse.status === 403, 'single-use install token cannot be reused');
-  run('/opt/helmdesk/helmdesk-agent', ['run', '--insecure'], { env: { ...process.env, DISPLAY, HOME: fs.mkdtempSync(path.join(os.tmpdir(), 'hd-home-')) } });
+  run('/opt/remora/remora-agent', ['run', '--insecure'], { env: { ...process.env, DISPLAY, HOME: fs.mkdtempSync(path.join(os.tmpdir(), 'hd-home-')) } });
 
   step('See the computer online and connect');
   await page.click('[data-tab=machines]');
@@ -109,13 +109,13 @@ try {
   await page.mouse.click(cb.x + (box.x / 1280) * cb.width, cb.y + (box.y / 800) * cb.height);
   // (keyboard.type doesn't hold Shift for capitals, so press Shift explicitly like a person would)
   await page.keyboard.press('Shift+KeyH');
-  await page.keyboard.type('ello from helmdesk');
+  await page.keyboard.type('ello from remora');
   await page.keyboard.press('Shift+Digit1');
   await page.keyboard.press('Enter');
   await page.keyboard.type('line 2');
   await waitFor(async () => (await tpage.inputValue('#t')).includes('line 2'), 'typed text', 8000);
   const typed = await tpage.inputValue('#t');
-  ok(typed === 'Hello from helmdesk!\nline 2', `text arrived on the client exactly: ${JSON.stringify(typed)}`);
+  ok(typed === 'Hello from remora!\nline 2', `text arrived on the client exactly: ${JSON.stringify(typed)}`);
   ok(Number(await tpage.textContent('#c')) >= 1, 'mouse click arrived on the client');
   await sleep(700);
   await page.screenshot({ path: `${SHOTS}/06-viewer-control.png` });
@@ -134,7 +134,7 @@ try {
   await join.screenshot({ path: `${SHOTS}/08-client-join.png` });
   await join.close();
 
-  const agentBin = path.join(ROOT, 'agent/dist/helmdesk-agent-linux-amd64');
+  const agentBin = path.join(ROOT, 'agent/dist/remora-agent-linux-amd64');
   // No dialog tool and no terminal: the prompt cannot be answered, so it counts as Deny.
   run(agentBin, ['--server', BASE, '--code', code1, '--demo', '--insecure']);
   await page.click('[data-tab=machines]');
@@ -177,6 +177,6 @@ try {
 } finally {
   await browser?.close(); await target?.close();
   for (const p of procs) p.kill();
-  try { execFileSync('/opt/helmdesk/helmdesk-agent', ['uninstall']); } catch {}
+  try { execFileSync('/opt/remora/remora-agent', ['uninstall']); } catch {}
   setTimeout(() => process.exit(), 300);
 }

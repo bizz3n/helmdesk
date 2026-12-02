@@ -5,7 +5,7 @@ import path from 'node:path';
 const dataDir = process.env.DATA_DIR || path.resolve('data');
 fs.mkdirSync(dataDir, { recursive: true });
 
-export const db = new DatabaseSync(path.join(dataDir, 'helmdesk.db'));
+export const db = new DatabaseSync(path.join(dataDir, 'remora.db'));
 db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
 
 db.exec(`

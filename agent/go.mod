@@ -1,4 +1,4 @@
-module helmdesk/agent
+module remora/agent
 
 go 1.26.0
 

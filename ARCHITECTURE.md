@@ -1,6 +1,6 @@
-# HelmDesk: architecture proposal and MVP scope
+# Remora: architecture proposal and MVP scope
 
-HelmDesk is a working name for a self-hosted, browser-based remote support tool.
+Remora is a working name for a self-hosted, browser-based remote support tool.
 Technicians sign in to a web dashboard, see the computers they support, and view and
 control them from the browser. Clients can be helped two ways: **unattended** (an agent
 is installed and always reachable) and **attended** (the client joins with a one-time
@@ -9,9 +9,9 @@ code and must click "Allow" before anyone sees their screen).
 ## Components
 
 ```
- Technician browser                 HelmDesk server (Node.js)                 Client PC (Windows)
+ Technician browser                 Remora server (Node.js)                 Client PC (Windows)
  ┌──────────────────┐   HTTPS +    ┌──────────────────────────────┐   WSS    ┌───────────────────┐
- │ Dashboard (SPA)  │──WebSocket──▶│ Auth: password + TOTP 2FA,   │◀─────────│ helmdesk-agent.exe│
+ │ Dashboard (SPA)  │──WebSocket──▶│ Auth: password + TOTP 2FA,   │◀─────────│ remora-agent.exe│
  │ Viewer (canvas)  │◀─────────────│   roles, session cookies     │ outbound │  screen capture   │
  └──────────────────┘              │ Relay: frames ▶ viewers,     │  only    │  input injection  │
                                    │   input ▶ agent              │          │  consent prompt   │
@@ -33,6 +33,17 @@ code and must click "Allow" before anyone sees their screen).
    double-click it.
 3. **Viewer (browser).** A canvas that draws frames and turns mouse and keyboard events
    into normalized input messages.
+
+## Windows agent: service + session helper
+
+On Windows the installer registers a LocalSystem service (`RemoraAgent`). A service has no
+screen, so it launches `remora-agent.exe session` as SYSTEM inside the session that owns
+the physical console, and relaunches it whenever that changes (sign in, sign out, switch
+user) or the helper exits. Because the helper is SYSTEM, its capture and input thread can
+follow the input desktop onto the secure desktop, so technicians see and control the
+sign-in screen, lock screen and UAC prompts. Ctrl+Alt+Del is sent by the service itself
+(`SendSAS`), at the helper's request over a pipe. The machine key is readable only by SYSTEM
+and Administrators.
 
 ## Transport: why relay first, WebRTC later
 
@@ -73,8 +84,6 @@ In:
 
 Not yet (planned):
 - WebRTC video, multiple monitors, clipboard sync, file transfer, chat
-- Running as a Windows **service** that works at the login screen and across user
-  switching (needs a service that spawns a helper in the active user session)
 - Code signing (needed to avoid SmartScreen warnings; appended config must then move to
   a signed-friendly spot such as the file name or a resource)
 - macOS and Linux agents (the agent compiles for Linux today with a demo screen source

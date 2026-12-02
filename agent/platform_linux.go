@@ -19,11 +19,11 @@ import (
 )
 
 const (
-	installDirLinux = "/opt/helmdesk"
-	autostartFile   = "/etc/xdg/autostart/helmdesk-agent.desktop"
+	installDirLinux = "/opt/remora"
+	autostartFile   = "/etc/xdg/autostart/remora-agent.desktop"
 )
 
-func configPath() string { return "/etc/helmdesk/agent.json" }
+func configPath() string { return "/etc/remora/agent.json" }
 func setupPlatform()     {}
 
 func osDescription() string {
@@ -48,11 +48,11 @@ func guiMessage(msg string) {
 	}
 	switch {
 	case have("zenity"):
-		exec.Command("zenity", "--info", "--title=HelmDesk", "--text="+msg).Run()
+		exec.Command("zenity", "--info", "--title=Remora", "--text="+msg).Run()
 	case have("kdialog"):
-		exec.Command("kdialog", "--title", "HelmDesk", "--msgbox", msg).Run()
+		exec.Command("kdialog", "--title", "Remora", "--msgbox", msg).Run()
 	case have("notify-send"):
-		exec.Command("notify-send", "HelmDesk", msg).Run()
+		exec.Command("notify-send", "Remora", msg).Run()
 	}
 }
 
@@ -61,9 +61,9 @@ func askConsent(tech string) bool {
 	if os.Getenv("DISPLAY") != "" {
 		switch {
 		case have("zenity"):
-			return exec.Command("zenity", "--question", "--title=HelmDesk remote support", "--ok-label=Allow", "--cancel-label=Deny", "--text="+q).Run() == nil
+			return exec.Command("zenity", "--question", "--title=Remora remote support", "--ok-label=Allow", "--cancel-label=Deny", "--text="+q).Run() == nil
 		case have("kdialog"):
-			return exec.Command("kdialog", "--title", "HelmDesk remote support", "--yesno", q).Run() == nil
+			return exec.Command("kdialog", "--title", "Remora remote support", "--yesno", q).Run() == nil
 		case have("xmessage"):
 			return exec.Command("xmessage", "-center", "-buttons", "Allow:0,Deny:1", q).Run() == nil
 		}
@@ -194,11 +194,11 @@ func install(server, token string) error {
 	if err != nil {
 		return err
 	}
-	exec.Command("pkill", "-f", installDirLinux+"/helmdesk-agent run").Run() // upgrade
+	exec.Command("pkill", "-f", installDirLinux+"/remora-agent run").Run() // upgrade
 	if err := os.MkdirAll(installDirLinux, 0o755); err != nil {
 		return err
 	}
-	target := installDirLinux + "/helmdesk-agent"
+	target := installDirLinux + "/remora-agent"
 	if err := copySelf(target); err != nil {
 		return fmt.Errorf("copy agent: %w", err)
 	}
@@ -208,12 +208,12 @@ func install(server, token string) error {
 	// The agent runs inside the desktop session of whoever signs in, so it must be able to
 	// read its config. TODO(service): move to a root service + per-session helper.
 	os.Chmod(configPath(), 0o644)
-	desktop := fmt.Sprintf("[Desktop Entry]\nType=Application\nName=HelmDesk Agent\nExec=%s run\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\n", target)
+	desktop := fmt.Sprintf("[Desktop Entry]\nType=Application\nName=Remora Agent\nExec=%s run\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\n", target)
 	os.MkdirAll("/etc/xdg/autostart", 0o755)
 	if err := os.WriteFile(autostartFile, []byte(desktop), 0o644); err != nil {
 		return fmt.Errorf("autostart: %w", err)
 	}
-	fmt.Println("HelmDesk is installed. This computer is now available to your support team.")
+	fmt.Println("Remora is installed. This computer is now available to your support team.")
 	if u := consoleUser(); u != "" {
 		if usr, err := user.Lookup(u); err == nil {
 			display := os.Getenv("DISPLAY")
@@ -237,9 +237,9 @@ func uninstall() error {
 		return err
 	}
 	os.Remove(autostartFile)
-	os.RemoveAll("/etc/helmdesk")
+	os.RemoveAll("/etc/remora")
 	os.RemoveAll(installDirLinux)
-	exec.Command("pkill", "-f", installDirLinux+"/helmdesk-agent run").Run()
-	fmt.Println("HelmDesk has been removed.")
+	exec.Command("pkill", "-f", installDirLinux+"/remora-agent run").Run()
+	fmt.Println("Remora has been removed.")
 	return nil
 }

@@ -19,7 +19,7 @@ async function go(code) {
   const pick = (o) => avail.find((t) => t === `${o}-${arm ? 'arm64' : 'amd64'}`) || avail.find((t) => t.startsWith(o));
   const mine = pick(os);
   const url = (t) => `${location.origin}/dl/join/${encodeURIComponent(code)}/${t}`;
-  const command = (t) => `cd /tmp && curl -fsSLo helmdesk-support "${url(t)}" && chmod +x helmdesk-support && ./helmdesk-support --server "${data.server}" --code ${code}`;
+  const command = (t) => `cd /tmp && curl -fsSLo remora-support "${url(t)}" && chmod +x remora-support && ./remora-support --server "${data.server}" --code ${code}`;
   let html = '';
   if (mine?.startsWith('windows')) {
     html = `<ol class="steps"><li>Click <b>Download</b> below.</li><li>Open the downloaded file. If Windows asks, choose <b>Run</b>.</li><li>Click <b>Allow</b> when asked if the technician may connect.</li></ol>

@@ -32,11 +32,11 @@ var (
 	pShellExecute    = shell32.NewProc("ShellExecuteW")
 )
 
-const taskName = "HelmDesk Agent"
+const taskName = "Remora Agent"
 
-func installDir() string { return filepath.Join(os.Getenv("ProgramFiles"), "HelmDesk") }
+func installDir() string { return filepath.Join(os.Getenv("ProgramFiles"), "Remora") }
 func configPath() string {
-	return filepath.Join(os.Getenv("ProgramData"), "HelmDesk", "agent.json")
+	return filepath.Join(os.Getenv("ProgramData"), "Remora", "agent.json")
 }
 
 func setupPlatform() {
@@ -44,13 +44,13 @@ func setupPlatform() {
 }
 
 func setupLogFile(name string) {
-	dir := filepath.Join(os.Getenv("LOCALAPPDATA"), "HelmDesk")
+	dir := filepath.Join(os.Getenv("LOCALAPPDATA"), "Remora")
 	os.MkdirAll(dir, 0o755)
 	if f, err := os.OpenFile(filepath.Join(dir, name), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644); err == nil {
 		log.SetOutput(f)
 	}
 	// Only one agent per machine (the first signed-in user's session wins).
-	name16, _ := windows.UTF16PtrFromString(`Global\HelmDeskAgent`)
+	name16, _ := windows.UTF16PtrFromString(`Global\RemoraAgent`)
 	if _, err := windows.CreateMutex(nil, false, name16); err == windows.ERROR_ALREADY_EXISTS {
 		log.Println("another agent is already running")
 		os.Exit(0)
@@ -101,11 +101,11 @@ const (
 	idYes       = 6
 )
 
-func showError(msg string) { msgBox(msg, "HelmDesk", mbOK|mbIconError|mbTopmost|mbSetFg) }
+func showError(msg string) { msgBox(msg, "Remora", mbOK|mbIconError|mbTopmost|mbSetFg) }
 
 func askConsent(tech string) bool {
-	return msgBox(fmt.Sprintf("Technician \"%s\" is asking to view and control this computer.\n\nAllow the connection?\n\nYou can end it at any time by closing the HelmDesk support window.", tech),
-		"HelmDesk remote support", mbYesNo|mbIconQ|mbTopmost|mbSetFg) == idYes
+	return msgBox(fmt.Sprintf("Technician \"%s\" is asking to view and control this computer.\n\nAllow the connection?\n\nYou can end it at any time by closing the Remora support window.", tech),
+		"Remora remote support", mbYesNo|mbIconQ|mbTopmost|mbSetFg) == idYes
 }
 
 // ---- attended session console (shows the client that a session is active) ----
@@ -116,9 +116,9 @@ func attendedStart(code string) {
 		os.Stdout, os.Stderr = f, f
 		log.SetOutput(io.Discard)
 	}
-	t, _ := windows.UTF16PtrFromString("HelmDesk remote support - close this window to end the session")
+	t, _ := windows.UTF16PtrFromString("Remora remote support - close this window to end the session")
 	pSetConsoleTitle.Call(uintptr(unsafe.Pointer(t)))
-	fmt.Printf("HelmDesk remote support\n=======================\nSupport code: %s\nConnecting...\n", code)
+	fmt.Printf("Remora remote support\n=======================\nSupport code: %s\nConnecting...\n", code)
 }
 func attendedConnected() {
 	fmt.Println("Connected. Your technician will ask for permission before seeing your screen.")
@@ -133,7 +133,7 @@ func viewersChanged(names []string) {
 }
 func attendedEnded() {
 	fmt.Println("The session has ended. You can close this window.")
-	msgBox("The remote support session has ended.", "HelmDesk", mbOK|mbIconInfo|mbTopmost)
+	msgBox("The remote support session has ended.", "Remora", mbOK|mbIconInfo|mbTopmost)
 }
 
 // ---- input via SendInput ----
@@ -167,14 +167,14 @@ func newBackend() (backend, error) { return winBackend{}, nil }
 
 func sendMouse(flags, data uint32) {
 	in := mouseInput{typ: inputMouse, flags: flags, mouseData: data}
-	pSendInput.Call(1, uintptr(unsafe.Pointer(&in)), unsafe.Sizeof(in))
+	onDesktop(func() { pSendInput.Call(1, uintptr(unsafe.Pointer(&in)), unsafe.Sizeof(in)) })
 }
 func sendKey(vk, scan uint16, flags uint32) {
 	in := keyInput{typ: inputKeyboard, vk: vk, scan: scan, flags: flags}
-	pSendInput.Call(1, uintptr(unsafe.Pointer(&in)), unsafe.Sizeof(in))
+	onDesktop(func() { pSendInput.Call(1, uintptr(unsafe.Pointer(&in)), unsafe.Sizeof(in)) })
 }
 
-func (winBackend) move(x, y int) { pSetCursorPos.Call(uintptr(x), uintptr(y)) }
+func (winBackend) move(x, y int) { onDesktop(func() { pSetCursorPos.Call(uintptr(x), uintptr(y)) }) }
 func (winBackend) button(b int, down bool) {
 	flags := map[int][2]uint32{0: {0x2, 0x4}, 1: {0x20, 0x40}, 2: {0x8, 0x10}}[b]
 	if down {
@@ -234,58 +234,26 @@ func install(server, token string) error {
 	if err != nil {
 		return err
 	}
-	exec.Command("taskkill", "/F", "/IM", "helmdesk-agent.exe").Run() // upgrade: stop old copy
+	removeService()                                                  // upgrade: the old service is replaced below
+	exec.Command("schtasks", "/Delete", "/TN", taskName, "/F").Run() // pre-service versions
+	exec.Command("taskkill", "/F", "/IM", "remora-agent.exe", "/FI", fmt.Sprintf("PID ne %d", os.Getpid())).Run()
 	dir := installDir()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	target := filepath.Join(dir, "helmdesk-agent.exe")
+	target := filepath.Join(dir, "remora-agent.exe")
 	if err := copySelf(target); err != nil {
 		return fmt.Errorf("copy agent: %w", err)
 	}
 	if err := saveConfig(cfg); err != nil {
 		return fmt.Errorf("save config: %w", err)
 	}
-	if err := registerTask(target); err != nil {
-		return fmt.Errorf("register startup task: %w", err)
+	// Only SYSTEM and Administrators may read the machine key.
+	exec.Command("icacls", dataDir(), "/inheritance:r", "/grant:r", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F").Run()
+	if err := installService(target); err != nil {
+		return fmt.Errorf("install service: %w", err)
 	}
-	cmd := exec.Command(target, "run")
-	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.DETACHED_PROCESS}
-	cmd.Start()
-	msgBox("HelmDesk is installed. This computer is now available to your support team.", "HelmDesk", mbOK|mbIconInfo|mbTopmost)
-	return nil
-}
-
-func registerTask(exe string) error {
-	xml := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-16"?>
-<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
-  <RegistrationInfo><Description>HelmDesk remote support agent</Description></RegistrationInfo>
-  <Triggers><LogonTrigger><Enabled>true</Enabled></LogonTrigger></Triggers>
-  <Principals><Principal id="Author"><GroupId>S-1-5-32-545</GroupId><RunLevel>HighestAvailable</RunLevel></Principal></Principals>
-  <Settings>
-    <MultipleInstancesPolicy>Parallel</MultipleInstancesPolicy>
-    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
-    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
-    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
-    <RestartOnFailure><Interval>PT1M</Interval><Count>999</Count></RestartOnFailure>
-    <Hidden>true</Hidden>
-  </Settings>
-  <Actions Context="Author"><Exec><Command>%s</Command><Arguments>run</Arguments></Exec></Actions>
-</Task>`, exe)
-	u := utf16.Encode([]rune(xml))
-	buf := []byte{0xFF, 0xFE}
-	for _, c := range u {
-		buf = append(buf, byte(c), byte(c>>8))
-	}
-	f := filepath.Join(os.TempDir(), "helmdesk-task.xml")
-	if err := os.WriteFile(f, buf, 0o600); err != nil {
-		return err
-	}
-	defer os.Remove(f)
-	out, err := exec.Command("schtasks", "/Create", "/TN", taskName, "/XML", f, "/F").CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("%v: %s", err, out)
-	}
+	msgBox("Remora is installed. This computer is now available to your support team, including at the sign-in screen.", "Remora", mbOK|mbIconInfo|mbTopmost)
 	return nil
 }
 
@@ -294,9 +262,18 @@ func uninstall() error {
 		return relaunchElevated("uninstall")
 	}
 	exec.Command("schtasks", "/Delete", "/TN", taskName, "/F").Run()
-	os.RemoveAll(filepath.Dir(configPath()))
-	// The running exe can't delete itself; remove the folder shortly after exit.
-	cmd := exec.Command("cmd", "/C", "ping -n 3 127.0.0.1 >nul & taskkill /F /IM helmdesk-agent.exe & rmdir /S /Q \""+installDir()+"\"")
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.DETACHED_PROCESS}
-	return cmd.Start()
+	removeService()
+	os.RemoveAll(configPath())
+	// The running exe can't delete itself: stop the service and remove files after exit.
+	script := fmt.Sprintf(`ping -n 3 127.0.0.1 >nul & sc stop %s & ping -n 3 127.0.0.1 >nul & taskkill /F /IM remora-agent.exe & rmdir /S /Q "%s" & rmdir /S /Q "%s"`,
+		serviceName, installDir(), dataDir())
+	cmd := exec.Command("cmd", "/C", script)
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.DETACHED_PROCESS | windows.CREATE_NEW_PROCESS_GROUP}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	if !inServiceHelper && os.Getenv("USERNAME") != "" {
+		msgBox("Remora has been removed from this computer.", "Remora", mbOK|mbIconInfo)
+	}
+	return nil
 }
